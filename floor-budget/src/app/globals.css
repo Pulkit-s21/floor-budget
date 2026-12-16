@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #f5f4f0;
+  --card: #ffffff;
+  --ink: #1f2421;
+  --mute: #6b716d;
+  --line: #e4e2db;
+  --track: #ecebe5;
+  --accent: #2f5d50;
+  --good: #1e7a4c;
+  --good-soft: #e0f2e8;
+  --bad: #b83a2e;
+  --bad-soft: #fbe5e2;
+  --cat-labour: #2f6fb0;
+  --cat-products: #b7791f;
+  --cat-food: #2f8f6b;
+  --cat-misc: #7a6bb0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #161917;
+    --card: #1f2321;
+    --ink: #eceeec;
+    --mute: #9aa19c;
+    --line: #323734;
+    --track: #2b302d;
+    --accent: #6fb8a3;
+    --good: #5fcf95;
+    --good-soft: #1c3529;
+    --bad: #f0877b;
+    --bad-soft: #3d2320;
+    --cat-labour: #6ea8e0;
+    --cat-products: #e0b050;
+    --cat-food: #62c9a0;
+    --cat-misc: #ab9fe0;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-track: var(--track);
+  --color-accent: var(--accent);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-cat-labour: var(--cat-labour);
+  --color-cat-products: var(--cat-products);
+  --color-cat-food: var(--cat-food);
+  --color-cat-misc: var(--cat-misc);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
