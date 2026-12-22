@@ -1,5 +1,6 @@
+import { randomUUID } from "crypto"
 import { MAX_CATEGORY_LENGTH } from "../budget"
-import { getBudget, insertExpense } from "../db"
+import { createPendingAction, getBudget, insertExpense } from "../db"
 
 function isValidDate(value: unknown): value is string {
   if (typeof value !== "string") return false
@@ -63,7 +64,6 @@ export async function handleGetExpenses(args: {
 }) {
   const { minAmount, maxAmount, category, startDate, endDate } = args
 
-  // Validate amounts
   for (const amount of [minAmount, maxAmount]) {
     if (amount !== undefined && (!Number.isFinite(amount) || amount < 0)) {
       throw new Error("Invalid amount filter")
@@ -78,7 +78,6 @@ export async function handleGetExpenses(args: {
     throw new Error("Minimum amount cannot exceed maximum amount")
   }
 
-  // Validate category
   if (
     category !== undefined &&
     (typeof category !== "string" ||
@@ -88,7 +87,6 @@ export async function handleGetExpenses(args: {
     throw new Error("Invalid category filter")
   }
 
-  // Validate dates
   if (startDate !== undefined && !isValidDate(startDate)) {
     throw new Error("Invalid start date")
   }
@@ -138,7 +136,20 @@ export async function handleGetExpenses(args: {
   }
 }
 
+export async function handleDeleteExpense(args: { id: number }) {
+  const confirmationId = randomUUID()
+
+  await createPendingAction(confirmationId, "delete_expense", args)
+
+  return {
+    requiresConfirmation: true,
+    confirmationId,
+    message: `Are you sure you want to delete expense ${args.id}`,
+  }
+}
+
 export const toolHandlers = {
   add_expense: handleAddExpense,
   get_expenses: handleGetExpenses,
+  delete_expense: handleDeleteExpense,
 }

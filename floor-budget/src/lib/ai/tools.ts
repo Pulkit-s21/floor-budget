@@ -56,3 +56,18 @@ export const getExpensesTool: FunctionDeclaration = {
     },
   },
 }
+
+export const deleteExpenseTool: FunctionDeclaration = {
+  name: "delete_expense",
+  description: "Delete an expense based on the id",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      id: {
+        type: Type.NUMBER,
+        description: "ID of the expense entry that needs to be deleted",
+      },
+    },
+    required: ["id"],
+  },
+}

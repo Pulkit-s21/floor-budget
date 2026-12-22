@@ -4,6 +4,7 @@ import path from "node:path"
 import { createClient, type Client } from "@libsql/client"
 import { connection } from "next/server"
 import type { Expense, Plan } from "./budget"
+let ready: Promise<Client> | undefined
 
 function connect() {
   if (process.env.TURSO_DATABASE_URL) {
@@ -18,8 +19,6 @@ function connect() {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   return createClient({ url: `file:${file}` })
 }
-
-let ready: Promise<Client> | undefined
 
 function db() {
   ready ??= (async () => {
@@ -41,6 +40,13 @@ function db() {
         id TEXT PRIMARY KEY,
         tool_name TEXT NOT NULL,
         result TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )`,
+      `CREATE TABLE IF NOT EXISTS pending_actions (
+        id TEXT PRIMARY KEY,
+        tool_name TEXT NOT NULL,
+        arguments TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
       )`,
     ])
@@ -96,6 +102,84 @@ export async function insertExpense({
   ).execute({
     sql: "INSERT INTO expenses (amount, date, category) VALUES (?, ?, ?)",
     args: [amount, date, category],
+  })
+}
+
+export async function getProcessedToolCalls(id: string) {
+  const client = await db()
+
+  const result = await client.execute({
+    sql: "SELECT tool_name, result from processed_tool_calls WHERE id = ?",
+    args: [id],
+  })
+
+  const row = result.rows[0]
+
+  if (!row) return null
+
+  return {
+    toolName: String(row.tool_name),
+    result: JSON.parse(String(row.result)),
+  }
+}
+
+export async function saveProcessedToolCalls(
+  id: string,
+  toolName: string,
+  result: unknown,
+) {
+  const client = await db()
+
+  await client.execute({
+    sql: "INSERT INTO processed_tool_calls (id, tool_name, result) VALUES (?, ?, ?)",
+    args: [id, toolName, JSON.stringify(result)],
+  })
+}
+
+export async function createPendingAction(
+  id: string,
+  toolName: string,
+  args: unknown,
+) {
+  const client = await db()
+
+  await client.execute({
+    sql: "INSERT INTO pending_actions (id, tool_name, arguments, expires_at) VALUES (?,?,?,?)",
+    args: [
+      id,
+      toolName,
+      JSON.stringify(args),
+      new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+    ],
+  })
+}
+
+export async function getPendingAction(id: string) {
+  const client = await db()
+
+  const result = await client.execute({
+    sql: "SELECT * FROM pending_actions WHERE id = ?",
+    args: [id],
+  })
+
+  const row = result.rows[0]
+
+  if (!row) return null
+
+  return {
+    id: String(row.id),
+    toolName: String(row.tool_name),
+    arguments: JSON.parse(String(row.arguments)),
+    expiresAt: String(row.expires_at),
+  }
+}
+
+export async function deletePendingAction(id: string) {
+  const client = await db()
+
+  await client.execute({
+    sql: "DELETE FROM pending_actions WHERE id = ?",
+    args: [id],
   })
 }
 
