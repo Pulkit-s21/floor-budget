@@ -5,20 +5,8 @@ import {
   deleteExpenseTool,
   getExpensesTool,
 } from "../../../../lib/ai/tools"
-import { toolHandlers } from "../../../../lib/ai/handlers"
-import {
-  deletePendingAction,
-  getPendingAction,
-  getProcessedToolCalls,
-  removeExpense,
-  saveProcessedToolCalls,
-} from "../../../../lib/db"
 import type { Part } from "@google/genai"
-import {
-  addExpenseSchema,
-  deleteExpenseSchema,
-  getExpensesSchema,
-} from "../schema"
+import { deleteTransaction, toolCaller } from "../../../../lib/helper"
 
 export async function POST(req: Request) {
   const body = await req.json()
@@ -29,41 +17,16 @@ export async function POST(req: Request) {
   let iterations = 0
   const MAX_ITERATIONS = 5
 
-  if (confirmationId && confirmed === true) {
-    const pending = await getPendingAction(confirmationId)
+  let result
 
-    if (!pending) {
-      return Response.json(
-        { message: "Confirmation not found or already used" },
-        { status: 404 },
-      )
-    }
+  // delete message
+  if (confirmationId) {
+    const result = await deleteTransaction({
+      confirmationId,
+      confirmed,
+    })
 
-    if (new Date(pending.expiresAt).getTime() < Date.now()) {
-      await deletePendingAction(confirmationId)
-
-      return Response.json(
-        { message: "Confirmation has already expired" },
-        { status: 410 },
-      )
-    }
-
-    if (pending.toolName !== "delete_expense") {
-      return Response.json(
-        { message: "Invalid confirmation provided" },
-        { status: 400 },
-      )
-    }
-
-    const args = deleteExpenseSchema.parse(pending.arguments)
-
-    await removeExpense(args.id)
-    await deletePendingAction(confirmationId)
-
-    return Response.json(
-      { message: `Expense ${args.id} successfully deleted` },
-      { status: 200 },
-    )
+    return NextResponse.json({ result })
   }
 
   if (typeof message !== "string" || !message.trim()) {
@@ -93,6 +56,7 @@ export async function POST(req: Request) {
     },
   })
 
+  let toolResult
   let pendingConfirmationId: string | null = null
 
   while (currentRes.functionCalls?.length && iterations < MAX_ITERATIONS) {
@@ -107,53 +71,13 @@ export async function POST(req: Request) {
     for (const call of currentRes.functionCalls) {
       if (!call.name) continue
 
-      let result
+      // tool calling
+      toolResult = await toolCaller({ call, pendingConfirmationId })
 
-      try {
-        const existing = call.id ? await getProcessedToolCalls(call.id) : null
+      result = toolResult?.result
 
-        if (existing) {
-          result = existing.result
-        } else {
-          if (!(call.name in toolHandlers)) {
-            throw new Error(`Unknown tool: ${call.name}`)
-          }
-
-          const handler = toolHandlers[call.name as keyof typeof toolHandlers]
-
-          let validatedArgs
-
-          if (call.name === "add_expense") {
-            validatedArgs = addExpenseSchema.parse(call.args)
-          } else if (call.name === "get_expenses") {
-            validatedArgs = getExpensesSchema.parse(call.args)
-          } else if (call.name === "delete_expense") {
-            validatedArgs = deleteExpenseSchema.parse(call.args)
-          } else {
-            throw new Error(`Unknown tool: ${call.name}`)
-          }
-
-          result = await handler(validatedArgs as never)
-
-          if (result?.requiresConfirmation) {
-            pendingConfirmationId = result.confirmationId
-          }
-
-          if (result === undefined) {
-            result = { success: true }
-          }
-
-          if (call.id) {
-            await saveProcessedToolCalls(call.id, call.name, result)
-          }
-        }
-      } catch (error) {
-        result = {
-          error:
-            error instanceof Error
-              ? error.message
-              : "An unexpected error occurred",
-        }
+      if (toolResult?.pendingConfirmationId) {
+        pendingConfirmationId = toolResult?.pendingConfirmationId
       }
 
       functionResponses.push({
