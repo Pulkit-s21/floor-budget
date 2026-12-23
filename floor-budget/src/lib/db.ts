@@ -97,11 +97,15 @@ export async function insertExpense({
   date,
   category,
 }: Omit<Expense, "id">) {
+  const existingCategory = await findCategory(category)
+
+  const finalCategory = existingCategory ?? category.trim()
+
   await (
     await db()
   ).execute({
     sql: "INSERT INTO expenses (amount, date, category) VALUES (?, ?, ?)",
-    args: [amount, date, category],
+    args: [amount, date, finalCategory],
   })
 }
 
