@@ -26,7 +26,8 @@ export const getExpensesSchema = z
       .max(
         MAX_CATEGORY_LENGTH,
         `Category cannot exceed ${MAX_CATEGORY_LENGTH} characters`,
-      ),
+      )
+      .optional(),
     startDate: z.iso.date().optional(),
     endDate: z.iso.date().optional(),
   })

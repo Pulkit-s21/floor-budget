@@ -62,6 +62,9 @@ export async function handleGetExpenses(args: {
   startDate?: string
   endDate?: string
 }) {
+  const budget = await getBudget()
+
+  console.log("Expenses fetched from DB:", budget.expenses)
   const { minAmount, maxAmount, category, startDate, endDate } = args
 
   for (const amount of [minAmount, maxAmount]) {
@@ -152,4 +155,9 @@ export const toolHandlers = {
   add_expense: handleAddExpense,
   get_expenses: handleGetExpenses,
   delete_expense: handleDeleteExpense,
+}
+
+export type Message = {
+  role: "user" | "assistant"
+  content: string
 }

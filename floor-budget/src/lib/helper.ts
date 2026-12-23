@@ -12,6 +12,13 @@ import {
   saveProcessedToolCalls,
 } from "./db"
 
+const currentDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date())
+
 export async function deleteTransaction({
   confirmationId,
   confirmed,
@@ -23,26 +30,26 @@ export async function deleteTransaction({
     const pending = await getPendingAction(confirmationId)
 
     if (!pending) {
-      return Response.json(
-        { message: "Confirmation not found or already used" },
-        { status: 404 },
-      )
+      return {
+        message: "Confirmation not found or already used",
+        status: 404,
+      }
     }
 
     if (new Date(pending.expiresAt).getTime() < Date.now()) {
       await deletePendingAction(confirmationId)
 
-      return Response.json(
-        { message: "Confirmation has already expired" },
-        { status: 410 },
-      )
+      return {
+        message: "Confirmation has already expired",
+        status: 410,
+      }
     }
 
     if (pending.toolName !== "delete_expense") {
-      return Response.json(
-        { message: "Invalid confirmation provided" },
-        { status: 400 },
-      )
+      return {
+        message: "Invalid confirmation provided",
+        status: 400,
+      }
     }
 
     const args = deleteExpenseSchema.parse(pending.arguments)
@@ -50,10 +57,15 @@ export async function deleteTransaction({
     await removeExpense(args.id)
     await deletePendingAction(confirmationId)
 
-    return Response.json(
-      { message: `Expense ${args.id} successfully deleted` },
-      { status: 200 },
-    )
+    return {
+      message: `Expense ${args.id} successfully deleted`,
+      status: 200,
+    }
+  }
+
+  return {
+    message: "Confirmation was not provided",
+    status: 400,
   }
 }
 
@@ -116,3 +128,30 @@ export async function toolCaller({
     }
   }
 }
+
+export const systemInstruction = `
+You are an AI assistant for a floor budget planner.
+
+Current date ${currentDate}
+
+Expense data rules:
+- Always use get_expenses when answering questions about recorded expenses.
+- Never claim that there are no expenses without first calling get_expenses.
+- If get_expenses returns expenses, use those results as the source of truth.
+- Never invent expense records or amounts.
+
+Analysis rules:
+- For highest spending category, retrieve all expenses,
+  group them by category, and calculate each category's total.
+- For latest expenses, retrieve all expenses and sort
+  them by date in descending order.
+- For highest or lowest expense, compare individual
+  expense amounts.
+- For total expenses, calculate the sum of all returned expenses.
+
+Conversation rules:
+- Preserve relevant filters from previous messages.
+- Follow-up questions should use the context of the
+  previous conversation unless the user changes the subject.
+- Convert date to MMM D
+`
